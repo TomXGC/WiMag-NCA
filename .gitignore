@@ -1,0 +1,39 @@
+# Raw inputs and per-sample outputs stay local. Only reference/ holds shared results.
+/data/
+/results_wimag_ilc/
+/results_wimag_studies/
+*.npz
+*.npy
+*.pt
+*.pth
+*.pkl
+*.ckpt
+*predictions*.csv
+samples.csv
+reliability.csv
+selection_log.csv
+
+# Local development and credentials
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.runtime/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.log
+.env
+.env.*
+*.key
+*.pem
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Presentation materials and archives
+*.gif
+*.mp4
+*.zip
+*.doc*
+*.ppt*

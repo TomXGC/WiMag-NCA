@@ -1,0 +1,25 @@
+{
+  "source": "https://github.com/location-competition/indoor-location-competition-20/tree/8ab177cd7be2700442714b7d13fa452bedc685f5/data/site1/B1",
+  "site": "杭州西溪银泰城",
+  "floor": "B1",
+  "raw_paths": 160,
+  "raw_waypoints": 1034,
+  "raw_positions": 369,
+  "decisions": {
+    "few_fresh_aps": 14,
+    "kept": 957,
+    "no_wifi": 3,
+    "scan_reused": 44,
+    "wifi_time": 16
+  },
+  "traces": 159,
+  "positions": 364,
+  "wifi_channels": 1197,
+  "median_ap": 67.0,
+  "median_offset_ms": 557.0,
+  "p95_ms": 1928.1999999999998,
+  "matching_ms": 2000,
+  "mag_half_window_ms": 250,
+  "cache_max_ms": 3000,
+  "minimum_ap": 3
+}
