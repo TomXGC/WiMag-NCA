@@ -1,0 +1,4 @@
+baseline,n,both_within20,recovered,newly_over20,both_over20,net_reduction
+MLP,957,686,126,44,101,82
+RBF-SVR,957,474,338,32,113,306
+ModernNCA,957,663,149,26,119,123

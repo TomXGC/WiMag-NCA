@@ -2,6 +2,9 @@
 /data/
 /results_wimag_ilc/
 /results_wimag_studies/
+/results_wimag7/
+/results_fusion/
+/results_six/
 *.npz
 *.npy
 *.pt

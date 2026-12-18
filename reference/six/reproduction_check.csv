@@ -1,0 +1,6 @@
+model,archived_model,n,max_abs_coordinate_delta
+MLP,MLP,957,0
+RBF-SVR,RBF-SVR,957,0
+ModernNCA,ModernNCA,957,0
+fusion_7,WiMag-NCA-Fusion,957,0
+masked_7,drop_common,957,0

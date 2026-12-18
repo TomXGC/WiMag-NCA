@@ -1,0 +1,13 @@
+model,mae_mean,rmse_mean,p90,r2_mean,wins,all_four
+MLP,True,True,True,True,4,True
+ModernNCA,True,True,True,True,4,True
+RBF-SVR,True,True,True,True,4,True
+drop_strong,True,True,True,True,4,True
+fixed_beta,True,True,True,True,4,True
+fusion_7,True,True,True,True,4,True
+linear,True,True,True,True,4,True
+masked_7,True,True,False,True,3,False
+no_gate,False,False,False,True,1,False
+no_magnetic,True,True,True,True,4,True
+no_map,True,True,True,True,4,True
+planar_mse,True,False,True,False,2,False

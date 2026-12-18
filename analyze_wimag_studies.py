@@ -71,10 +71,12 @@ def spatial_spread(weights, reference_xy, predictions):
     return np.sqrt(np.sum(w * np.square(delta).sum(axis=2),axis=1))
 
 
-def reliability(full, directory):
+def reliability(full, directory, *, samples=None, reported=None):
     # Use only reference positions + predictions to construct U, then attach test errors.
-    samples = pd.read_csv(RESULTS/'samples.csv',float_precision='round_trip').set_index('row_id')
-    reported = json.loads((RESULTS/'run_manifest.json').read_text(encoding='utf8'))
+    if samples is None:
+        samples = pd.read_csv(RESULTS/'samples.csv',float_precision='round_trip').set_index('row_id')
+    if reported is None:
+        reported = json.loads((RESULTS/'run_manifest.json').read_text(encoding='utf8'))
     result = full.set_index('row_id', verify_integrity=True).sort_index().copy()
     assert np.array_equal(result.index, samples.index)
     with np.load(directory/'neighbors.npz',allow_pickle=False) as bank:

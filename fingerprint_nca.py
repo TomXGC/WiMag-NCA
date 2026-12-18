@@ -12,6 +12,7 @@ BATCH = 256
 MAX_REFERENCES = 1280
 WI_FI_WIDTH = 8  # Seven radio similarities and a same-device indicator.
 WIDTH = WI_FI_WIDTH + 3
+COMPACT_WIDTH = WIDTH - 4
 
 
 @dataclass
@@ -34,7 +35,7 @@ class Scan:
         return cls(rss, magnetic, values(frame.FloorID), torch.as_tensor(phone, device=device))
 
 
-def pair_evidence(scan, queries, references):
+def pair_evidence(scan, queries, references, *, compact=False):
     """No labels, cohort statistics or transforms learned from query rows."""
     qr, rr = scan.rss[queries], scan.rss[references]
     qmask, rmask = qr > -110, rr > -110
@@ -44,11 +45,13 @@ def pair_evidence(scan, queries, references):
     ra = (F.normalize(rmask.float()), F.normalize(rraw), F.normalize(rraw.square()))
     out = [a @ b.T for a, b in zip(qa, ra)]
     # A missing channel contributes zero even if absent from both fingerprints.
-    sq_diff = (qr[:, None, :] - rr[None, :, :]).square()
-    for width in (3., 8.):
-        agreement = (-sq_diff / (width * width)).exp()
-        for a, b in zip(qa[:2], ra[:2]):
-            out.append((agreement * a[:, None, :] * b[None, :, :]).sum(dim=-1))
+    # In compact mode the four per-AP agreement channels never exist.
+    if not compact:
+        sq_diff = (qr[:, None, :] - rr[None, :, :]).square()
+        for width in (3., 8.):
+            agreement = (-sq_diff / (width * width)).exp()
+            for a, b in zip(qa[:2], ra[:2]):
+                out.append((agreement * a[:, None, :] * b[None, :, :]).sum(dim=-1))
     out.append((scan.phone[queries, None] == scan.phone[references]).float())
     qg, rg = scan.magnetic[queries], scan.magnetic[references]
     displacement = torch.linalg.vector_norm(qg[:, None] - rg[None], dim=-1)
@@ -59,15 +62,16 @@ def pair_evidence(scan, queries, references):
 
 
 @torch.no_grad()
-def evidence_matrix(scan, ids):
+def evidence_matrix(scan, ids, *, compact=False):
     # These are per-pair functions. Slice by reference IDs before a model sees them.
-    features = torch.empty((len(ids), len(ids), WIDTH), dtype=torch.float32, device=ids.device)
+    width = COMPACT_WIDTH if compact else WIDTH
+    features = torch.empty((len(ids), len(ids), width), dtype=torch.float32, device=ids.device)
     size = 256 if ids.device.type == 'cuda' else 32
     for start in range(0, len(ids), size):
         rows = ids[start:start + size]
         for col in range(0, start + 1, size):
             cols = ids[col:col + size]
-            evidence = pair_evidence(scan, rows, cols)
+            evidence = pair_evidence(scan, rows, cols, compact=compact)
             features[start:start + len(rows), col:col + len(cols)] = evidence
             if col != start:
                 features[col:col + len(cols), start:start + len(rows)] = evidence.transpose(0, 1)
@@ -111,13 +115,27 @@ def spatial_loss(weights, ref_coords, actual, *, mse_only):
     return (-torch.log(local_mass + 1e-10) + 0.4 * distance_penalty).mean()
 
 
+def make_matcher(input_width, adaptive, linear, device):
+    net = FingerprintNCA(input_width, adaptive).to(device)
+    if linear:
+        # Match the original control's temperature initialization and batch order.
+        with torch.random.fork_rng(devices=[]):
+            net.scorer = nn.Linear(input_width, 1, bias=False).to(device)
+    return net
+
+
 def fit_predict(features, floors, train, test, train_coords, train_groups, seed,
-                *, use_magnet=True, adaptive=True, mse_only=False):
+                *, use_magnet=True, adaptive=True, mse_only=False, linear=False,
+                return_weights=False, matcher_factory=None):
     """Fit on training references alone. Test coordinates and group IDs are not inputs."""
     device = features.device
     torch.manual_seed(seed)
-    width = WIDTH if use_magnet else WI_FI_WIDTH
-    net = FingerprintNCA(width, adaptive).to(device)
+    if features.ndim != 3 or features.shape[-1] not in (WIDTH, COMPACT_WIDTH, 6):
+        raise ValueError('Expected a pair matrix with 6, 7 or 11 channels.')
+    # All layouts put the three magnetic features last.
+    width = features.shape[-1] - (0 if use_magnet else 3)
+    factory = make_matcher if matcher_factory is None else matcher_factory
+    net = factory(width, adaptive, linear, device)
     optimizer = torch.optim.AdamW(net.parameters(), lr=0.025)
     x = features[..., :width]
     coords = torch.as_tensor(train_coords, dtype=torch.float32, device=device)
@@ -147,6 +165,7 @@ def fit_predict(features, floors, train, test, train_coords, train_groups, seed,
             optimizer.step()
     net.eval()
     predictions = []
+    weights = []
     with torch.inference_mode():
         for chunk in test.split(BATCH):
             valid = floors[chunk, None] == local_floors
@@ -156,4 +175,9 @@ def fit_predict(features, floors, train, test, train_coords, train_groups, seed,
             if not torch.isfinite(w).all() or not torch.allclose(w.sum(1), torch.ones_like(w[:, 0]), atol=1e-5):
                 raise FloatingPointError('Invalid neighborhood distribution')
             predictions.append(w @ coords)
-    return torch.cat(predictions).cpu().numpy().astype(float)
+            if return_weights:
+                weights.append(w.cpu())
+    result = torch.cat(predictions).cpu().numpy().astype(float)
+    if return_weights:
+        return result, torch.cat(weights).numpy()
+    return result

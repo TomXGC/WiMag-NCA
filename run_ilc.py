@@ -127,6 +127,13 @@ def load_features(offline):
                             field=raw[['GeoX', 'GeoY', 'GeoZ']].to_numpy(dtype=np.float64),
                             samples_hash=checksum(records))
         return raw, meta
+    return load_snapshot(RESULTS)
+
+
+def load_snapshot(directory):
+    """Read a verified snapshot without redirecting any experiment outputs."""
+    path = directory / 'scan_features.npz'
+    records = directory / 'samples.csv'
     with np.load(path, allow_pickle=False) as snap:
         if snap['samples_hash'].item() != checksum(records):
             raise ValueError("Sample order or contents differ from the sensor snapshot.")
